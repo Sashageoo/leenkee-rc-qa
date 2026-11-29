@@ -120,7 +120,11 @@ try {
   // 3. In-app share opens the Leenkee panel.
   const product = items.find(item => item.content_item?.content_type === 'product') || items[0]
   await page.goto(`${base}/content/${encodeURIComponent(product.id)}`, { waitUntil: 'domcontentloaded' })
-  await page.waitForTimeout(600)
+  await page.waitForSelector('.oi-page', { state: 'attached', timeout: 20000 })
+  const shareSelector = 'button:has-text("Поделиться"), [aria-label="Поделиться"]'
+  try {
+    await page.waitForSelector(shareSelector, { state: 'attached', timeout: 20000 })
+  } catch { /* handled below */ }
   const share = page.getByRole('button', { name: 'Поделиться' }).first()
   if (await share.count()) {
     await share.click()
