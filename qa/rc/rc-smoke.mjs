@@ -101,14 +101,18 @@ try {
     const kind = item.content_item?.content_type
     if (!kind) continue
     await page.goto(`${base}/content/${encodeURIComponent(item.id)}`, { waitUntil: 'domcontentloaded' })
-    await page.waitForTimeout(500)
-    const rendered = await page.locator('.oi-page').count()
-    if (kind === 'note') {
-      check('opening-note', rendered > 0, 'note page rendered')
-    } else {
-      const hero = await page.locator(`.oi-hero--${kind}`).count()
-      if (hero > 0) heroKinds.push(kind)
-      check(`opening-${kind}`, rendered > 0 && hero > 0, `hero=${hero}`)
+    try {
+      await page.waitForSelector('.oi-page', { state: 'attached', timeout: 20000 })
+      if (kind === 'note') {
+        check('opening-note', true, 'note page rendered')
+      } else {
+        await page.waitForSelector(`.oi-hero--${kind}`, { state: 'attached', timeout: 20000 })
+        heroKinds.push(kind)
+        check(`opening-${kind}`, true, 'hero rendered')
+      }
+    } catch (error) {
+      check(`opening-${kind}`, false, String(error?.message || error).split('\n')[0])
+      await page.screenshot({ path: `${artifacts}/rc-opening-${kind}-failure.png`, fullPage: false })
     }
   }
   await page.screenshot({ path: `${artifacts}/rc-content-owner.png`, fullPage: false })
