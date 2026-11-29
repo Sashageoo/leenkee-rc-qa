@@ -1,6 +1,6 @@
 {
   "base": "https://rc.leenkee.com",
-  "checked_at": "2026-11-29T13:49:12.553Z",
+  "checked_at": "2026-11-29T14:36:19.553Z",
   "checks": [
     {
       "name": "owner-home-and-sidebar",
@@ -80,7 +80,7 @@
     {
       "name": "save-new-item",
       "ok": true,
-      "detail": "ae06849a-60b6-44ce-8017-5e60888886d5"
+      "detail": "33b7ef59-545b-4fe1-a0ca-be0a4acf1753"
     },
     {
       "name": "delete-disposable-item",
@@ -116,6 +116,11 @@
       "name": "self-card-public-static",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "friend-feed-content",
+      "ok": true,
+      "detail": "items=9"
     },
     {
       "name": "acl-friend-friends-item",
