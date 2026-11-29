@@ -1,0 +1,186 @@
+{
+  "base": "https://rc.leenkee.com",
+  "checked_at": "2026-11-29T13:44:11.356Z",
+  "checks": [
+    {
+      "name": "owner-home-and-sidebar",
+      "ok": true,
+      "detail": "sidebar_items=6"
+    },
+    {
+      "name": "feed-recommendation-tabs",
+      "ok": true,
+      "detail": "tabs=6"
+    },
+    {
+      "name": "seeded-opening-types",
+      "ok": true,
+      "detail": "site,document,video,photo,note,shorts,music,product,article"
+    },
+    {
+      "name": "opening-site",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-document",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-video",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-photo",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-note",
+      "ok": true,
+      "detail": "note page rendered"
+    },
+    {
+      "name": "opening-shorts",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-music",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-site",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-product",
+      "ok": true,
+      "detail": "hero=1"
+    },
+    {
+      "name": "opening-article",
+      "ok": false,
+      "detail": "hero=0"
+    },
+    {
+      "name": "in-app-share-panel",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "note-editor-open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save-new-item",
+      "ok": true,
+      "detail": "0b829041-e33b-480b-a323-50ed1aee8f57"
+    },
+    {
+      "name": "delete-disposable-item",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "surface-offers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "surface-self-cards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "surface-vibecards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offers-present",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "vibecards-present",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "self-card-public-static",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-friend-friends-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-follower-friends-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-follower-followers-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-stranger-followers-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile-sidebar-hidden",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "mobile-bottom-nav",
+      "ok": true,
+      "detail": "count=1"
+    }
+  ],
+  "failures": [
+    {
+      "name": "opening-site",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-document",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-video",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-photo",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-shorts",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-music",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-site",
+      "detail": "hero=0"
+    },
+    {
+      "name": "opening-article",
+      "detail": "hero=0"
+    }
+  ],
+  "ok": false
+}
