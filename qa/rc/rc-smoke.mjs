@@ -214,6 +214,11 @@ try {
 
   // 8. ACL matrix: friend sees friends-only; follower sees followers-only; stranger 404.
   const friendToken = await login('friend')
+  const friendFeedResponse = await context.request.get(base + '/api/leenkee/events?scope=friends&limit=50&offset=0', {
+    headers: { Authorization: `Bearer ${friendToken}` },
+  })
+  const friendFeedItems = friendFeedResponse.ok() ? ((await friendFeedResponse.json()).items || []) : []
+  check('friend-feed-content', friendFeedResponse.ok() && friendFeedItems.length > 0, `items=${friendFeedItems.length}`)
   const followerToken = await login('follower')
   const strangerToken = await login('stranger')
   const friendsItem = items.find(item => item.visibility === 'friends')
