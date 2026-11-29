@@ -1,0 +1,50 @@
+name: Leenkee RC QA
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: leenkee-rc-qa
+  cancel-in-progress: true
+
+jobs:
+  rc-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run RC regression
+        env:
+          RC_URL: https://rc.leenkee.com
+          RC_ACCESS_BASIC: ${{ secrets.RC_ACCESS_BASIC }}
+        run: node qa/rc/rc-smoke.mjs
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc-qa-${{ github.run_id }}
+          path: qa/rc/artifacts
+          if-no-files-found: warn
+      - name: Publish latest result
+        if: always()
+        run: |
+          mkdir -p results
+          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json 2>/dev/null || true
+          cp qa/rc/artifacts/*.png results/ 2>/dev/null || true
+          git config user.name 'Leenkee RC QA'
+          git config user.email 'rc-qa@leenkee.local'
+          git add results
+          git diff --cached --quiet || git commit -m "qa: latest RC result"
+          git push
