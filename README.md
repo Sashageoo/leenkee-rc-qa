@@ -2,23 +2,32 @@
 
 Public, secret-free QA harness for the protected RC environment.
 
-- Workflow: GitHub-hosted `ubuntu-latest` (network-enabled), RC-only.
-- Secret: `RC_ACCESS_BASIC` (`rcqa:<password>`) — stored only in repository Actions secrets.
-- Result: `results/latest.json` and uploaded `rc-qa-<run>` artifact.
-- Trigger: `workflow_dispatch` or the six-hour schedule.
+- GitHub-hosted `ubuntu-24.04` runner (network-enabled).
+- RC-only target: `https://rc.leenkee.com`.
+- Secret: `RC_ACCESS_BASIC` (`rcqa:<password>`) — repository Actions secret only.
+- Latest result: `results/latest.json`
+- Artifacts: `rc-qa-<run>` in Actions.
+- Schedule: every six hours; manual `workflow_dispatch` also available.
 
-Raw latest result:
+The repository contains only synthetic RC test code; no owner, PROD, mail or Docker credentials.
+
+## Read the latest result (no RC network needed)
 
 ```text
 https://raw.githubusercontent.com/Sashageoo/leenkee-rc-qa/main/results/latest.json
 ```
 
-The repository contains only synthetic RC test code; no owner, PROD, mail or Docker credentials.
+## Trigger with a scoped GitHub token
 
-## Bot usage
-
-If the bot has GitHub access, it can read `results/latest.json` without direct network to RC. A GitHub token with Actions write permission can trigger:
+A bot needs a fine-grained token scoped only to this public repository with
+`Actions: write` (nothing else):
 
 ```bash
 gh workflow run rc-qa.yml --repo Sashageoo/leenkee-rc-qa --ref main
+```
+
+Then poll:
+
+```bash
+gh run list --repo Sashageoo/leenkee-rc-qa --workflow rc-qa.yml --limit 1
 ```
