@@ -1,6 +1,6 @@
 {
   "base": "https://rc.leenkee.com",
-  "checked_at": "2026-11-29T13:44:11.356Z",
+  "checked_at": "2026-11-29T13:46:32.737Z",
   "checks": [
     {
       "name": "owner-home-and-sidebar",
@@ -19,23 +19,23 @@
     },
     {
       "name": "opening-site",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-document",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-video",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-photo",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-note",
@@ -44,33 +44,33 @@
     },
     {
       "name": "opening-shorts",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-music",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-site",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "opening-product",
       "ok": true,
-      "detail": "hero=1"
+      "detail": "hero rendered"
     },
     {
       "name": "opening-article",
-      "ok": false,
-      "detail": "hero=0"
+      "ok": true,
+      "detail": "hero rendered"
     },
     {
       "name": "in-app-share-panel",
-      "ok": true,
-      "detail": "count=1"
+      "ok": false,
+      "detail": "share button missing"
     },
     {
       "name": "note-editor-open",
@@ -80,7 +80,7 @@
     {
       "name": "save-new-item",
       "ok": true,
-      "detail": "0b829041-e33b-480b-a323-50ed1aee8f57"
+      "detail": "51c91b69-122f-4a58-bdbc-6dbeb14b9156"
     },
     {
       "name": "delete-disposable-item",
@@ -150,36 +150,8 @@
   ],
   "failures": [
     {
-      "name": "opening-site",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-document",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-video",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-photo",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-shorts",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-music",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-site",
-      "detail": "hero=0"
-    },
-    {
-      "name": "opening-article",
-      "detail": "hero=0"
+      "name": "in-app-share-panel",
+      "detail": "share button missing"
     }
   ],
   "ok": false
