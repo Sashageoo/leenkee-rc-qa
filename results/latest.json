@@ -1,13 +1,163 @@
 {
   "base": "https://rc.leenkee.com",
-  "checked_at": "2026-12-01T02:04:13.601Z",
-  "checks": [],
-  "failures": [
+  "checked_at": "2026-12-02T02:30:39.456Z",
+  "checks": [
     {
-      "name": "fatal",
-      "detail": "page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://rc.leenkee.com/\", waiting until \"domcontentloaded\"\n\n    at /home/runner/work/leenkee-rc-qa/leenkee-rc-qa/qa/rc/rc-smoke.mjs:85:14"
+      "name": "owner-home-and-sidebar",
+      "ok": true,
+      "detail": "sidebar_items=5"
+    },
+    {
+      "name": "feed-recommendation-tabs",
+      "ok": true,
+      "detail": "tabs=6"
+    },
+    {
+      "name": "seeded-opening-types",
+      "ok": true,
+      "detail": "site,document,video,photo,note,shorts,music,product,article"
+    },
+    {
+      "name": "opening-site",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-document",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-video",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-photo",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-note",
+      "ok": true,
+      "detail": "note page rendered"
+    },
+    {
+      "name": "opening-shorts",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-music",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-site",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-product",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "opening-article",
+      "ok": true,
+      "detail": "hero rendered"
+    },
+    {
+      "name": "in-app-share-panel",
+      "ok": false,
+      "detail": "count=0"
+    },
+    {
+      "name": "note-editor-open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save-new-item",
+      "ok": true,
+      "detail": "11ad753e-73ed-4714-b8e0-9eac19b6c98f"
+    },
+    {
+      "name": "delete-disposable-item",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "surface-offers",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "surface-self-cards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "surface-vibecards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offers-present",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "vibecards-present",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "self-card-public-static",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "friend-feed-content",
+      "ok": true,
+      "detail": "items=9"
+    },
+    {
+      "name": "acl-friend-friends-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-follower-friends-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-follower-followers-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "acl-stranger-followers-item",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile-sidebar-hidden",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "mobile-bottom-nav",
+      "ok": true,
+      "detail": "count=1"
     }
   ],
-  "ok": false,
-  "error": "page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"https://rc.leenkee.com/\", waiting until \"domcontentloaded\"\n\n    at /home/runner/work/leenkee-rc-qa/leenkee-rc-qa/qa/rc/rc-smoke.mjs:85:14"
+  "failures": [
+    {
+      "name": "in-app-share-panel",
+      "detail": "count=0"
+    }
+  ],
+  "ok": false
 }
