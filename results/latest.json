@@ -1,6 +1,6 @@
 {
   "base": "https://rc.leenkee.com",
-  "checked_at": "2026-12-02T02:30:39.456Z",
+  "checked_at": "2026-12-03T07:21:04.658Z",
   "checks": [
     {
       "name": "owner-home-and-sidebar",
@@ -80,7 +80,7 @@
     {
       "name": "save-new-item",
       "ok": true,
-      "detail": "11ad753e-73ed-4714-b8e0-9eac19b6c98f"
+      "detail": "f89933eb-a3fa-4fea-bc81-7092f832d7b6"
     },
     {
       "name": "delete-disposable-item",
