@@ -1,6 +1,6 @@
 {
   "base": "https://rc.leenkee.com",
-  "checked_at": "2026-12-04T20:51:15.600Z",
+  "checked_at": "2026-12-05T07:46:42.629Z",
   "checks": [
     {
       "name": "owner-home-and-sidebar",
@@ -69,8 +69,8 @@
     },
     {
       "name": "in-app-share-panel",
-      "ok": false,
-      "detail": "count=0"
+      "ok": true,
+      "detail": "count=1"
     },
     {
       "name": "note-editor-open",
@@ -80,7 +80,7 @@
     {
       "name": "save-new-item",
       "ok": true,
-      "detail": "6a55c23b-20c3-421a-a118-83a41f2a70f6"
+      "detail": "1239b306-3490-41ef-8627-0c16f9362297"
     },
     {
       "name": "delete-disposable-item",
@@ -153,11 +153,6 @@
       "detail": "count=1"
     }
   ],
-  "failures": [
-    {
-      "name": "in-app-share-panel",
-      "detail": "count=0"
-    }
-  ],
-  "ok": false
+  "failures": [],
+  "ok": true
 }
