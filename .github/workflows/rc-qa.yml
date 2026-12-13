@@ -1,23 +1,19 @@
 name: Leenkee RC QA
 
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 */6 * * *'
-
+  push:
+    branches: ['qa/rc-real-assets-control-1213-v1']
+    paths: ['.github/workflows/rc-qa.yml']
 permissions:
-  contents: write
-
-concurrency:
-  group: leenkee-rc-qa
-  cancel-in-progress: true
-
+  contents: read
 jobs:
   rc-qa:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -35,15 +31,3 @@ jobs:
           RC_FOLLOWER_PIN: ${{ secrets.RC_FOLLOWER_PIN }}
           RC_STRANGER_PIN: ${{ secrets.RC_STRANGER_PIN }}
         run: node qa/rc/rc-smoke.mjs
-      - name: Publish latest result
-        if: always() && github.ref == 'refs/heads/main'
-        run: |
-          mkdir -p results
-          test -s qa/rc/artifacts/rc-smoke-result.json
-          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json
-          git config user.name 'Leenkee RC QA'
-          git config user.email 'rc-qa@leenkee.local'
-          git add results/latest.json
-          git diff --cached --quiet || git commit -m "qa: latest RC result"
-          git push
-
