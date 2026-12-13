@@ -37,7 +37,12 @@ const result = { base, checked_at: new Date().toISOString(), checks: [], failure
 const assert = (condition, message) => {
   if (!condition) throw new Error(message)
 }
+let stage = 'startup'
+const enter = label => { stage = label; console.log('STAGE', label) }
 const check = (name, ok, detail = '') => {
+  const label = name.startsWith('opening-') && !/^opening-(video|site|document|photo|note|shorts|music|product|article)$/.test(name) ? 'opening-other' : name
+  name = label
+  console.log(ok ? 'PASS' : 'FAIL', label, /^status=\d{3}$/.test(detail) ? detail : '')
   result.checks.push({ name, ok, detail })
   if (!ok) result.failures.push({ name, detail })
 }
@@ -46,6 +51,7 @@ const browser = await chromium.launch({ headless: true })
 let context
 try {
   async function primeGate(browserContext) {
+    enter(mode + "-entry")
     if (mode === 'direct') {
       const res = await browserContext.request.get(base + '/', { maxRedirects: 0 })
       assert(res.status() === 200 && res.headers()['content-type']?.includes('text/html'), 'Direct guest entry failed')
@@ -54,12 +60,16 @@ try {
       return
     }
     const gate = await browserContext.newPage()
-    await gate.goto(base + '/__rc_access/login', { waitUntil: 'domcontentloaded' })
+    const gateResponse = await gate.goto(base + '/__rc_access/login', { waitUntil: 'domcontentloaded' })
     await gate.waitForTimeout(250)
+    const issued = (await browserContext.cookies(base)).some(c => c.name === 'rc_gate')
+    console.log('GATE_HTTP', gateResponse?.status(), 'COOKIE_PRESENT', issued)
     await gate.close()
+    assert(issued, 'Gate cookie missing')
   }
 
   async function login(who) {
+    enter('login-' + who)
     const response = await context.request.post(base + '/api/leenkee/auth/login', {
       data: {
         username: credentials[who].username,
@@ -67,6 +77,7 @@ try {
         device_name: `independent-qa-${who}`,
       },
     })
+    console.log('LOGIN_HTTP', who, response.status())
     if (!response.ok()) throw new Error(`${who} login failed: ${response.status()}`)
     const data = await response.json()
     if (!data.session_token) throw new Error(`${who} login returned no token`)
@@ -84,7 +95,9 @@ try {
   await primeGate(context)
 
   // 1. Shared shell, feed tabs, recommendations entry points.
+  enter('section-1')
   const ownerToken = await login('owner')
+  enter('owner-home')
   const page = await tokenPage(ownerToken)
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' })
   await page.waitForLoadState('networkidle')
@@ -94,7 +107,9 @@ try {
   check('feed-recommendation-tabs', tabs >= 3, `tabs=${tabs}`)
 
   // 2. All seeded opening types.
+  enter('section-2')
   const itemsResponse = await context.request.get(base + '/api/leenkee/items', { headers: { Authorization: `Bearer ${ownerToken}` } })
+  console.log('ITEMS_HTTP', itemsResponse.status())
   assert(itemsResponse.ok(), `owner items failed: ${itemsResponse.status()}`)
   const items = (await itemsResponse.json()).items || []
   const types = [...new Set(items.map(item => item.content_item?.content_type).filter(Boolean))]
@@ -119,6 +134,7 @@ try {
   }
 
   // 3. In-app share opens the Leenkee panel.
+  enter('section-3')
   const product = items.find(item => item.content_item?.content_type === 'product') || items[0]
   await page.goto(`${base}/content/${encodeURIComponent(product.id)}`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.oi-page', { state: 'attached', timeout: 20000 })
@@ -138,6 +154,7 @@ try {
   }
 
   // 4. Note editor opens and can be cancelled without saving.
+  enter('section-4')
   const note = items.find(item => item.content_item?.content_type === 'note')
   if (note) {
     await page.goto(`${base}/content/${encodeURIComponent(note.id)}`, { waitUntil: 'domcontentloaded' })
@@ -156,6 +173,7 @@ try {
   }
 
   // 5. Save a disposable URL through the RC API, then remove it.
+  enter('section-5')
   const saveResponse = await context.request.post(base + '/api/leenkee/items', {
     headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'application/json' },
     data: { url: `https://example.com/rc-qa-${Date.now()}`, origin_type: 'direct', audience: 'private' },
@@ -170,6 +188,7 @@ try {
   }
 
   // 6. Offers / self-cards / vibecards surfaces.
+  enter('section-6')
   for (const [name, path] of [['offers', '/offers'], ['self-cards', '/self-cards'], ['vibecards', '/profile?tab=vibecards']]) {
     await page.goto(base + path, { waitUntil: 'domcontentloaded' })
     await page.waitForTimeout(500)
@@ -177,6 +196,7 @@ try {
   }
 
   // 6b. Published RC offers and vibecards are present.
+  enter('section-6b')
   const offersResponse = await context.request.get(base + '/api/leenkee/offers', { headers: { Authorization: `Bearer ${ownerToken}` } })
   if (offersResponse.ok()) {
     const offers = await offersResponse.json()
@@ -195,6 +215,7 @@ try {
   }
 
   // 7. Existing static self-card must open in the static viewer.
+  enter('section-7')
   const meResponse = await context.request.get(base + '/api/leenkee/self-cards/me', { headers: { Authorization: `Bearer ${ownerToken}` } })
   if (meResponse.ok()) {
     const me = await meResponse.json()
@@ -214,6 +235,7 @@ try {
   }
 
   // 8. ACL matrix: friend sees friends-only; follower sees followers-only; stranger 404.
+  enter('section-8')
   const friendToken = await login('friend')
   const friendFeedResponse = await context.request.get(base + '/api/leenkee/events?scope=friends&limit=50&offset=0', {
     headers: { Authorization: `Bearer ${friendToken}` },
@@ -235,6 +257,7 @@ try {
   check('acl-stranger-followers-item', (await acl(followersItem, strangerToken)) === 404)
 
   // 9. Mobile shell.
+  enter('section-9')
   const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', httpCredentials })
   await primeGate(mobileContext)
   await mobileContext.addInitScript(value => localStorage.setItem('leenkee_session_token', value), ownerToken)
@@ -250,12 +273,15 @@ try {
   if (!result.ok) process.exitCode = 1
 
 } catch (error) {
+  const location = /rc-smoke\.mjs:(\d+):/.exec(String(error?.stack))?.[1] || 'unknown'
+  console.error('FATAL', stage, 'line', location, error?.name === 'TimeoutError' ? 'timeout' : 'error')
   result.ok = false
   result.error = 'RC regression failed'
   result.failures.push({ name: 'fatal', detail: result.error })
 
   process.exitCode = 1
 } finally {
+  console.log('TOTAL', result.checks.length, 'FAILURES', result.failures.length)
   await browser.close()
   for (const item of [...result.checks, ...result.failures]) delete item.detail
   await fs.writeFile(`${artifacts}/rc-smoke-result.json`, JSON.stringify(result, null, 2))
