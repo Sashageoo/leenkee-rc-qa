@@ -28,24 +28,22 @@ jobs:
       - name: Run RC regression
         env:
           RC_URL: https://rc.leenkee.com
-          RC_ACCESS_BASIC: ${{ secrets.RC_ACCESS_BASIC }}
+          RC_MODE: ${{ vars.RC_MODE || 'protected' }}
+          RC_ACCESS_BASIC: ${{ vars.RC_MODE != 'direct' && secrets.RC_ACCESS_BASIC || '' }}
+          RC_OWNER_PIN: ${{ secrets.RC_OWNER_PIN }}
+          RC_FRIEND_PIN: ${{ secrets.RC_FRIEND_PIN }}
+          RC_FOLLOWER_PIN: ${{ secrets.RC_FOLLOWER_PIN }}
+          RC_STRANGER_PIN: ${{ secrets.RC_STRANGER_PIN }}
         run: node qa/rc/rc-smoke.mjs
-      - name: Upload evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: rc-qa-${{ github.run_id }}
-          path: qa/rc/artifacts
-          if-no-files-found: warn
       - name: Publish latest result
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           mkdir -p results
-          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json 2>/dev/null || true
-          cp qa/rc/artifacts/*.png results/ 2>/dev/null || true
+          test -s qa/rc/artifacts/rc-smoke-result.json
+          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json
           git config user.name 'Leenkee RC QA'
           git config user.email 'rc-qa@leenkee.local'
-          git add results
+          git add results/latest.json
           git diff --cached --quiet || git commit -m "qa: latest RC result"
           git push
 
