@@ -34,13 +34,34 @@ jobs:
           RC_FRIEND_PIN: ${{ secrets.RC_FRIEND_PIN }}
           RC_FOLLOWER_PIN: ${{ secrets.RC_FOLLOWER_PIN }}
           RC_STRANGER_PIN: ${{ secrets.RC_STRANGER_PIN }}
-        run: node qa/rc/rc-smoke.mjs
+        run: |
+          set -euo pipefail
+          result=qa/rc/artifacts/rc-smoke-result.json
+          rm -f "$result"
+          status=0
+          node qa/rc/rc-smoke.mjs >/dev/null 2>&1 || status=$?
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const file='qa/rc/artifacts/rc-smoke-result.json'
+          let r
+          try { r=JSON.parse(fs.readFileSync(file,'utf8')) } catch {}
+          const safe = /^(?:owner-home-and-sidebar|feed-recommendation-tabs|seeded-opening-types|opening-(?:video|site|document|photo|note|shorts|music|product|article|other)|in-app-share-panel|note-editor-open|save-new-item|delete-disposable-item|surface-(?:offers|self-cards|vibecards)|offers-present|vibecards-present|self-card-public-static|friend-feed-content|acl-(?:friend|follower|stranger)-(?:friends|followers)-item|mobile-sidebar-hidden|mobile-bottom-nav|fatal)$/
+          const clean = rows => Array.isArray(rows) ? rows.map(x=>({name:typeof x?.name==='string' && safe.test(x.name)?x.name:'unknown',ok:x?.ok===true})) : []
+          const checks=clean(r?.checks), failures=clean(r?.failures)
+          const ok=r?.ok===true && checks.length>0 && checks.every(x=>x.ok) && !failures.length
+          if(!ok && !failures.length) failures.push({name:'fatal',ok:false})
+          fs.mkdirSync('qa/rc/artifacts',{recursive:true})
+          fs.writeFileSync('qa/rc/artifacts/public.json',JSON.stringify({base:'https://rc.leenkee.com',checked_at:new Date().toISOString(),checks,failures,ok},null,2))
+          console.log('RC checks',checks.length,'failures',failures.map(x=>x.name).join(','))
+          if(!ok) process.exitCode=1
+          JS
+          exit "$status"
       - name: Publish latest result
         if: always() && github.ref == 'refs/heads/main'
         run: |
           mkdir -p results
-          test -s qa/rc/artifacts/rc-smoke-result.json
-          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json
+          test -s qa/rc/artifacts/public.json
+          cp qa/rc/artifacts/public.json results/latest.json
           git config user.name 'Leenkee RC QA'
           git config user.email 'rc-qa@leenkee.local'
           git add results/latest.json
