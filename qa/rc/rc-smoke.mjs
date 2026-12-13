@@ -20,7 +20,6 @@ if (accessBasic && (!accessUser || !accessPassword)) {
 if (mode === 'protected' && (!accessUser || !accessPassword)) {
   throw new Error('RC_ACCESS_BASIC (user:pass) or RC_ACCESS_USER + RC_ACCESS_PASSWORD is required (GitHub Secrets only)')
 }
-const httpCredentials = mode === 'protected' ? { username: accessUser, password: accessPassword, origin: base } : undefined
 const credentials = {
   owner: { username: process.env.RC_OWNER_USERNAME || 'rcowner', pin: process.env.RC_OWNER_PIN },
   friend: { username: process.env.RC_FRIEND_USERNAME || 'rcfriend', pin: process.env.RC_FRIEND_PIN },
@@ -90,12 +89,13 @@ try {
       assert(!(await browserContext.cookies()).some(c => c.name === 'rc_gate'), 'Unexpected RC cookie')
       return
     }
-    const gate = await browserContext.newPage()
-    const gateResponse = await gate.goto(base + '/__rc_access/login', { waitUntil: 'domcontentloaded' })
-    await gate.waitForTimeout(250)
+    const authorization = Buffer.from(accessUser + ':' + accessPassword).toString('base64')
+    const gateResponse = await browserContext.request.get(base + '/__rc_access/login', {
+      headers: { Authorization: 'Basic ' + authorization }, maxRedirects: 0,
+    })
     const issued = (await browserContext.cookies(base)).some(c => c.name === 'rc_gate')
     console.log('GATE_HTTP', gateResponse?.status(), 'COOKIE_PRESENT', issued)
-    await gate.close()
+    assert(gateResponse.status() === 200, 'Gate HTTP error')
     assert(issued, 'Gate cookie missing')
   }
 
@@ -121,7 +121,7 @@ try {
     return page
   }
 
-  context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block', httpCredentials })
+  context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' })
   context.setDefaultTimeout(30000)
   await primeGate(context)
 
@@ -288,7 +288,7 @@ try {
 
   // 9. Mobile shell.
   enter('section-9')
-  const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', httpCredentials })
+  const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
   await primeGate(mobileContext)
   await mobileContext.addInitScript(value => localStorage.setItem('leenkee_session_token', value), ownerToken)
   const mobile = await mobileContext.newPage()
