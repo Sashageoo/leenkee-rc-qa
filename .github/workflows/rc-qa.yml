@@ -1,23 +1,19 @@
 name: Leenkee RC QA
 
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 */6 * * *'
-
+  push:
+    branches: ['qa/rc-compare-delivery-1213']
+    paths: ['.github/workflows/rc-qa.yml']
 permissions:
-  contents: write
-
-concurrency:
-  group: leenkee-rc-qa
-  cancel-in-progress: true
-
+  contents: read
 jobs:
   rc-qa:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -30,20 +26,56 @@ jobs:
           RC_URL: https://rc.leenkee.com
           RC_MODE: ${{ vars.RC_MODE || 'protected' }}
           RC_ACCESS_BASIC: ${{ vars.RC_MODE != 'direct' && secrets.RC_ACCESS_BASIC || '' }}
-          RC_OWNER_PIN: ${{ secrets.RC_OWNER_PIN }}
-          RC_FRIEND_PIN: ${{ secrets.RC_FRIEND_PIN }}
-          RC_FOLLOWER_PIN: ${{ secrets.RC_FOLLOWER_PIN }}
-          RC_STRANGER_PIN: ${{ secrets.RC_STRANGER_PIN }}
-        run: node qa/rc/rc-smoke.mjs
-      - name: Publish latest result
-        if: always() && github.ref == 'refs/heads/main'
         run: |
-          mkdir -p results
-          test -s qa/rc/artifacts/rc-smoke-result.json
-          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json
-          git config user.name 'Leenkee RC QA'
-          git config user.email 'rc-qa@leenkee.local'
-          git add results/latest.json
-          git diff --cached --quiet || git commit -m "qa: latest RC result"
-          git push
-
+          node --input-type=module <<'JS'
+          // RC regression. See README for required secrets and access modes.
+          import { chromium } from 'playwright'
+          import fs from 'node:fs/promises'
+          
+          const base = (process.env.RC_URL || 'https://rc.leenkee.com').replace(/\/$/, '')
+          if (base !== 'https://rc.leenkee.com') throw new Error('Unexpected RC target')
+          const mode = process.env.RC_MODE || 'protected'
+          if (!['protected', 'direct'].includes(mode)) throw new Error('Invalid RC_MODE')
+          let accessUser = process.env.RC_ACCESS_USER || ''
+          let accessPassword = process.env.RC_ACCESS_PASSWORD || ''
+          const accessBasic = process.env.RC_ACCESS_BASIC || ''
+          if (accessBasic && (!accessUser || !accessPassword)) {
+            const decoded = accessBasic.includes(':') ? accessBasic : Buffer.from(accessBasic, 'base64').toString('utf8')
+            const separator = decoded.indexOf(':')
+            if (separator > 0) {
+              accessUser = decoded.slice(0, separator)
+              accessPassword = decoded.slice(separator + 1)
+            }
+          }
+          if (mode === 'protected' && (!accessUser || !accessPassword)) {
+            throw new Error('RC_ACCESS_BASIC (user:pass) or RC_ACCESS_USER + RC_ACCESS_PASSWORD is required (GitHub Secrets only)')
+          }
+          
+          const browser=await chromium.launch()
+          try{
+          const ctx=await browser.newContext({serviceWorkers:'block'})
+          const r=await ctx.request.get(base+'/__rc_access/login',{headers:{Authorization:'Basic '+Buffer.from(accessUser+':'+accessPassword).toString('base64')},maxRedirects:0})
+          if(r.status()!==200)throw Error('gate')
+          const root=await ctx.request.get(base+'/')
+          const files=(await root.text()).match(/\/assets\/index-[\w-]+\.(js|css)/g)
+          if(!files?.length)throw Error('assets')
+          for(const f of new Set(files)){
+           const a=await ctx.request.get(base+f,{timeout:15000})
+           console.log('MEASURE client',f,a.status(),(await a.body()).length)
+          }
+          for(const [label,path] of [['normal','/'],['css',files.find(f=>f.endsWith('.css'))],['js',files.find(f=>f.endsWith('.js'))]]){
+           const p=await ctx.newPage()
+           const session=await ctx.newCDPSession(p)
+           await session.send('Network.enable')
+           const seen=new Map()
+           session.on('Network.requestWillBeSent',e=>{let u=new URL(e.request.url);if(u.origin===base&&files.includes(u.pathname))seen.set(e.requestId,{path:u.pathname,bytes:0,done:false})})
+           session.on('Network.responseReceived',e=>{const v=seen.get(e.requestId);if(v)Object.assign(v,{status:e.response.status,protocol:e.response.protocol})})
+           session.on('Network.dataReceived',e=>{const v=seen.get(e.requestId);if(v)v.bytes+=e.dataLength})
+           session.on('Network.loadingFinished',e=>{const v=seen.get(e.requestId);if(v)v.done=true})
+           const start=Date.now()
+           try{await p.goto(base+path,{waitUntil:'domcontentloaded',timeout:16000})}catch{}
+           console.log('MEASURE',label,Date.now()-start,JSON.stringify([...seen.values()]))
+           await p.close()
+          }
+          }finally{await browser.close()}
+          JS
