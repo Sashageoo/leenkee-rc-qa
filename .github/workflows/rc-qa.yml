@@ -1,49 +1,39 @@
-name: Leenkee RC QA
-
+name: RC asset timings
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '17 */6 * * *'
-
-permissions:
-  contents: write
-
-concurrency:
-  group: leenkee-rc-qa
-  cancel-in-progress: true
-
+  push:
+    branches: ['qa/rc-https-assets-1213-v1']
+    paths: ['.github/workflows/rc-qa.yml']
+permissions: {}
 jobs:
-  rc-qa:
+  assets:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Run RC regression
+      - name: Measure RC static files
         env:
-          RC_URL: https://rc.leenkee.com
-          RC_MODE: ${{ vars.RC_MODE || 'protected' }}
-          RC_ACCESS_BASIC: ${{ vars.RC_MODE != 'direct' && secrets.RC_ACCESS_BASIC || '' }}
-          RC_OWNER_PIN: ${{ secrets.RC_OWNER_PIN }}
-          RC_FRIEND_PIN: ${{ secrets.RC_FRIEND_PIN }}
-          RC_FOLLOWER_PIN: ${{ secrets.RC_FOLLOWER_PIN }}
-          RC_STRANGER_PIN: ${{ secrets.RC_STRANGER_PIN }}
-        run: node qa/rc/rc-smoke.mjs
-      - name: Publish latest result
-        if: always() && github.ref == 'refs/heads/main'
+          BASIC: ${{ secrets.RC_ACCESS_BASIC }}
+        shell: python
         run: |
-          mkdir -p results
-          test -s qa/rc/artifacts/rc-smoke-result.json
-          cp qa/rc/artifacts/rc-smoke-result.json results/latest.json
-          git config user.name 'Leenkee RC QA'
-          git config user.email 'rc-qa@leenkee.local'
-          git add results/latest.json
-          git diff --cached --quiet || git commit -m "qa: latest RC result"
-          git push
-
+          import os,base64,subprocess,tempfile,pathlib,concurrent.futures,re
+          auth=os.environ.pop("BASIC")
+          if ":" in auth: auth=base64.b64encode(auth.encode()).decode()
+          base="https://rc.leenkee.com"
+          with tempfile.TemporaryDirectory() as tmp:
+              jar=tmp+"/gate"
+              cmd=["curl","-q","-s","--max-time","18","--connect-timeout","6","--compressed"]
+              r=subprocess.run(cmd+["-H","@-","-c",jar,"-o","/dev/null","-w","%{http_code}",base+"/__rc_access/login"],input="Authorization: Basic "+auth+"\n",text=True,capture_output=True)
+              print("GATE",r.stdout,flush=True)
+              if r.stdout!="200": raise SystemExit(1)
+              root=subprocess.run(cmd+["-b",jar,base+"/"],capture_output=True)
+              files=sorted(set(re.findall(r'/assets/[a-zA-Z0-9_-]+\.(?:js|css)',root.stdout.decode(errors="replace"))))
+              if len(files)!=9: print("COUNT",len(files))
+              def check(pair):
+                  protocol,f=pair
+                  out=tmp+"/"+protocol+f.split("/")[-1]
+                  r=subprocess.run(cmd+["--"+protocol,"-b",jar,"-o",out,"-w","%{http_version} %{http_code} %{size_download} %{time_starttransfer} %{time_total}",base+f],capture_output=True,text=True)
+                  size=os.stat(out).st_size if os.path.isfile(out) else 0
+                  print("ASSET",protocol,f,r.returncode,r.stdout,size,flush=True)
+                  return r.returncode==0 and " 200 " in r.stdout and size>0
+              with concurrent.futures.ThreadPoolExecutor(4) as pool:
+                  results=list(pool.map(check,[(p,f) for f in files[:12] for p in ("http1.1","http2")]))
+              if not results or not all(results): raise SystemExit(1)
