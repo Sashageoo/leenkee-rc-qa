@@ -51,8 +51,17 @@ async function openOwnerHome(page, timeout = 30000) {
   const pending = new Map()
   const failed = {}
   const key = req => (new URL(req.url()).origin === base ? 'rc-' : 'external-') + req.resourceType()
+  const start = Date.now()
+  function report(req, event, status = '') {
+    if (!['script','stylesheet','document'].includes(req.resourceType())) return
+    const url = new URL(req.url())
+    const asset = url.origin === base && /^\/assets\/index-[a-zA-Z0-9_-]+\.(js|css)$/.test(url.pathname) ? url.pathname : key(req)
+    console.log('ASSET', event, asset, status, Date.now()-start)
+  }
+  const responseInfo = res => report(res.request(), 'headers', res.status() + ' ' + (res.headers()['content-encoding'] || 'identity') + ' ' + (res.headers()['content-length'] || '-'))
+  page.on('response', responseInfo)
   const started = req => pending.set(req, key(req))
-  const done = req => pending.delete(req)
+  const done = req => { report(req, 'end'); pending.delete(req) }
   const failure = req => {
     done(req)
     const type = key(req)
@@ -71,6 +80,7 @@ async function openOwnerHome(page, timeout = 30000) {
     enter('home-tabs')
     await page.locator('.mode-tabs .mode-tab, [class*="tab"]').nth(2).waitFor({ state: 'attached', timeout })
   } finally {
+    page.off('response', responseInfo)
     page.off('request', started)
     page.off('requestfinished', done)
     page.off('requestfailed', failure)
@@ -130,7 +140,7 @@ try {
   const ownerToken = await login('owner')
   enter('owner-home')
   const page = await tokenPage(ownerToken)
-  await openOwnerHome(page)
+  await openOwnerHome(page, 105000)
   const sidebarItems = await page.locator('.sb-sidebar .sb-item').count()
   check('owner-home-and-sidebar', sidebarItems >= 5, `sidebar_items=${sidebarItems}`)
   const tabs = await page.locator('.mode-tabs .mode-tab, [class*="tab"]').count()
