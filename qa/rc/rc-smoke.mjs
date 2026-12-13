@@ -47,6 +47,37 @@ const check = (name, ok, detail = '') => {
   if (!ok) result.failures.push({ name, detail })
 }
 
+async function openOwnerHome(page, timeout = 30000) {
+  const pending = new Map()
+  const failed = {}
+  const key = req => (new URL(req.url()).origin === base ? 'rc-' : 'external-') + req.resourceType()
+  const started = req => pending.set(req, key(req))
+  const done = req => pending.delete(req)
+  const failure = req => {
+    done(req)
+    const type = key(req)
+    failed[type] = (failed[type] || 0) + 1
+  }
+  page.on('request', started)
+  page.on('requestfinished', done)
+  page.on('requestfailed', failure)
+  try {
+    enter('home-response')
+    const response = await page.goto(base + '/', { waitUntil: 'commit', timeout })
+    console.log('HOME_HTTP', response?.status(), 'RC_ORIGIN', new URL(page.url()).origin === base)
+    assert(response?.status() === 200 && new URL(page.url()).origin === base, 'Unexpected home response')
+    enter('home-sidebar')
+    await page.locator('.sb-sidebar .sb-item').nth(4).waitFor({ state: 'visible', timeout })
+    enter('home-tabs')
+    await page.locator('.mode-tabs .mode-tab, [class*="tab"]').nth(2).waitFor({ state: 'attached', timeout })
+  } finally {
+    page.off('request', started)
+    page.off('requestfinished', done)
+    page.off('requestfailed', failure)
+    console.log('HOME_PENDING', [...new Set(pending.values())].join(','), 'FAILED_TYPES', JSON.stringify(failed))
+  }
+}
+
 const browser = await chromium.launch({ headless: true })
 let context
 try {
@@ -99,8 +130,7 @@ try {
   const ownerToken = await login('owner')
   enter('owner-home')
   const page = await tokenPage(ownerToken)
-  await page.goto(base + '/', { waitUntil: 'domcontentloaded' })
-  await page.waitForLoadState('networkidle')
+  await openOwnerHome(page)
   const sidebarItems = await page.locator('.sb-sidebar .sb-item').count()
   check('owner-home-and-sidebar', sidebarItems >= 5, `sidebar_items=${sidebarItems}`)
   const tabs = await page.locator('.mode-tabs .mode-tab, [class*="tab"]').count()
@@ -262,8 +292,11 @@ try {
   await primeGate(mobileContext)
   await mobileContext.addInitScript(value => localStorage.setItem('leenkee_session_token', value), ownerToken)
   const mobile = await mobileContext.newPage()
-  await mobile.goto(base + '/', { waitUntil: 'domcontentloaded' })
-  await mobile.waitForTimeout(700)
+  enter('mobile-response')
+  const mobileResponse = await mobile.goto(base + '/', { waitUntil: 'commit' })
+  assert(mobileResponse?.status() === 200 && new URL(mobile.url()).origin === base, 'Unexpected mobile response')
+  enter('mobile-nav')
+  await mobile.locator('.bottom-nav').first().waitFor({ state: 'visible' })
   const desktopSidebarDisplay = await mobile.locator('.sb-sidebar').evaluate(el => getComputedStyle(el).display)
   const bottomNav = await mobile.locator('.bottom-nav').count()
   check('mobile-sidebar-hidden', desktopSidebarDisplay === 'none', desktopSidebarDisplay)
