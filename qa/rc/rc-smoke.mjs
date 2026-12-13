@@ -1,14 +1,11 @@
-/**
- * Independent RC QA — full functional regression.
- * RC is protected by HTTP Basic; credentials come from GitHub Secrets.
- *
- * Local:
- *   RC_URL=https://rc.leenkee.com RC_ACCESS_USER=... RC_ACCESS_PASSWORD=... node qa/rc/rc-smoke.mjs
- */
+// RC regression. See README for required secrets and access modes.
 import { chromium } from 'playwright'
 import fs from 'node:fs/promises'
 
 const base = (process.env.RC_URL || 'https://rc.leenkee.com').replace(/\/$/, '')
+if (base !== 'https://rc.leenkee.com') throw new Error('Unexpected RC target')
+const mode = process.env.RC_MODE || 'protected'
+if (!['protected', 'direct'].includes(mode)) throw new Error('Invalid RC_MODE')
 let accessUser = process.env.RC_ACCESS_USER || ''
 let accessPassword = process.env.RC_ACCESS_PASSWORD || ''
 const accessBasic = process.env.RC_ACCESS_BASIC || ''
@@ -20,15 +17,18 @@ if (accessBasic && (!accessUser || !accessPassword)) {
     accessPassword = decoded.slice(separator + 1)
   }
 }
-if (!accessUser || !accessPassword) {
+if (mode === 'protected' && (!accessUser || !accessPassword)) {
   throw new Error('RC_ACCESS_BASIC (user:pass) or RC_ACCESS_USER + RC_ACCESS_PASSWORD is required (GitHub Secrets only)')
 }
-const httpCredentials = { username: accessUser, password: accessPassword }
+const httpCredentials = mode === 'protected' ? { username: accessUser, password: accessPassword, origin: base } : undefined
 const credentials = {
-  owner: { username: process.env.RC_OWNER_USERNAME || 'rcowner', pin: process.env.RC_OWNER_PIN || '483920' },
-  friend: { username: process.env.RC_FRIEND_USERNAME || 'rcfriend', pin: process.env.RC_FRIEND_PIN || '483920' },
-  follower: { username: process.env.RC_FOLLOWER_USERNAME || 'rcfollower', pin: process.env.RC_FOLLOWER_PIN || '483920' },
-  stranger: { username: process.env.RC_STRANGER_USERNAME || 'rcstranger', pin: process.env.RC_STRANGER_PIN || '483920' },
+  owner: { username: process.env.RC_OWNER_USERNAME || 'rcowner', pin: process.env.RC_OWNER_PIN },
+  friend: { username: process.env.RC_FRIEND_USERNAME || 'rcfriend', pin: process.env.RC_FRIEND_PIN },
+  follower: { username: process.env.RC_FOLLOWER_USERNAME || 'rcfollower', pin: process.env.RC_FOLLOWER_PIN },
+  stranger: { username: process.env.RC_STRANGER_USERNAME || 'rcstranger', pin: process.env.RC_STRANGER_PIN },
+}
+for (const [role, account] of Object.entries(credentials)) {
+  if (!account.pin?.trim()) throw new Error('Missing RC_' + role.toUpperCase() + '_PIN')
 }
 const artifacts = 'qa/rc/artifacts'
 await fs.mkdir(artifacts, { recursive: true })
@@ -46,6 +46,13 @@ const browser = await chromium.launch({ headless: true })
 let context
 try {
   async function primeGate(browserContext) {
+    if (mode === 'direct') {
+      const res = await browserContext.request.get(base + '/', { maxRedirects: 0 })
+      assert(res.status() === 200 && res.headers()['content-type']?.includes('text/html'), 'Direct guest entry failed')
+      assert(/\bnoindex\b/i.test(res.headers()['x-robots-tag'] || ''), 'Missing noindex')
+      assert(!(await browserContext.cookies()).some(c => c.name === 'rc_gate'), 'Unexpected RC cookie')
+      return
+    }
     const gate = await browserContext.newPage()
     await gate.goto(base + '/__rc_access/login', { waitUntil: 'domcontentloaded' })
     await gate.waitForTimeout(250)
@@ -60,7 +67,7 @@ try {
         device_name: `independent-qa-${who}`,
       },
     })
-    if (!response.ok()) throw new Error(`${who} login failed: ${response.status()} ${await response.text()}`)
+    if (!response.ok()) throw new Error(`${who} login failed: ${response.status()}`)
     const data = await response.json()
     if (!data.session_token) throw new Error(`${who} login returned no token`)
     return data.session_token
@@ -69,9 +76,6 @@ try {
   async function tokenPage(token) {
     const page = await context.newPage()
     await page.addInitScript(value => localStorage.setItem('leenkee_session_token', value), token)
-    page.on('console', message => {
-      if (message.type() === 'error') console.error('[browser]', message.text())
-    })
     return page
   }
 
@@ -84,7 +88,6 @@ try {
   const page = await tokenPage(ownerToken)
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' })
   await page.waitForLoadState('networkidle')
-  await page.screenshot({ path: `${artifacts}/rc-home-owner.png`, fullPage: false })
   const sidebarItems = await page.locator('.sb-sidebar .sb-item').count()
   check('owner-home-and-sidebar', sidebarItems >= 5, `sidebar_items=${sidebarItems}`)
   const tabs = await page.locator('.mode-tabs .mode-tab, [class*="tab"]').count()
@@ -111,11 +114,9 @@ try {
         check(`opening-${kind}`, true, 'hero rendered')
       }
     } catch (error) {
-      check(`opening-${kind}`, false, String(error?.message || error).split('\n')[0])
-      await page.screenshot({ path: `${artifacts}/rc-opening-${kind}-failure.png`, fullPage: false })
+      check(`opening-${kind}`, false, 'opening failed')
     }
   }
-  await page.screenshot({ path: `${artifacts}/rc-content-owner.png`, fullPage: false })
 
   // 3. In-app share opens the Leenkee panel.
   const product = items.find(item => item.content_item?.content_type === 'product') || items[0]
@@ -242,21 +243,21 @@ try {
   await mobile.waitForTimeout(700)
   const desktopSidebarDisplay = await mobile.locator('.sb-sidebar').evaluate(el => getComputedStyle(el).display)
   const bottomNav = await mobile.locator('.bottom-nav').count()
-  await mobile.screenshot({ path: `${artifacts}/rc-mobile-home.png`, fullPage: false })
   check('mobile-sidebar-hidden', desktopSidebarDisplay === 'none', desktopSidebarDisplay)
   check('mobile-bottom-nav', bottomNav > 0, `count=${bottomNav}`)
 
   result.ok = result.failures.length === 0
   if (!result.ok) process.exitCode = 1
-  console.log(JSON.stringify(result, null, 2))
+
 } catch (error) {
   result.ok = false
-  result.error = String(error?.stack || error)
+  result.error = 'RC regression failed'
   result.failures.push({ name: 'fatal', detail: result.error })
-  console.error(JSON.stringify(result, null, 2))
+
   process.exitCode = 1
 } finally {
   await browser.close()
+  for (const item of [...result.checks, ...result.failures]) delete item.detail
   await fs.writeFile(`${artifacts}/rc-smoke-result.json`, JSON.stringify(result, null, 2))
 }
 
