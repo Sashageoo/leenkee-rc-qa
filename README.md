@@ -1,10 +1,13 @@
 # Leenkee RC independent QA
 
-Public, secret-free QA harness for the protected RC environment.
+Public, secret-free QA harness for RC.
 
 - GitHub-hosted `ubuntu-24.04` runner (network-enabled).
 - RC-only target: `https://rc.leenkee.com`.
-- Secret: `RC_ACCESS_BASIC` (`rcqa:<password>`) — repository Actions secret only.
+- Set Actions secrets RC_OWNER_PIN, RC_FRIEND_PIN, RC_FOLLOWER_PIN and RC_STRANGER_PIN after rotating all four fixture PINs. Never commit values.
+- Protected mode (default) also requires RC_ACCESS_BASIC. Test this mode before changing nginx.
+- Set repository variable RC_MODE=direct when guest entry is enabled. Direct mode expects HTTP 200 HTML with X-Robots-Tag noindex and no rc_gate cookie. Roll back by restoring protected nginx with a fresh gate secret and setting RC_MODE=protected.
+- Only main publishes check names and outcomes. No new screenshots are published.
 - Latest result: `results/latest.json`
 - Artifacts: `rc-qa-<run>` in Actions.
 - Schedule: every six hours; manual `workflow_dispatch` also available.
